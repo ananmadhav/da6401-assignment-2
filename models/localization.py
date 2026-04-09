@@ -1,13 +1,14 @@
 import torch
 import torch.nn as nn
-from models.vgg11 import VGG11Encoder
+from models.vgg11 import VGG11
 from models.layers import CustomDropout
 
 class VGG11Localizer(nn.Module):
     def __init__(self, in_channels: int = 3, dropout_p: float = 0.5):
-        super().__init__()
-        self.encoder = VGG11Encoder(in_channels)
-  
+        super(VGG11Localizer, self).__init__()
+     
+        self.encoder = VGG11(in_channels=in_channels)
+        
         self.head = nn.Sequential(
             nn.Flatten(),
             nn.Linear(512 * 7 * 7, 4096),
@@ -16,9 +17,9 @@ class VGG11Localizer(nn.Module):
             nn.Linear(4096, 4096),
             nn.ReLU(inplace=True),
             CustomDropout(p=dropout_p),
-            nn.Linear(4096, 4) # Output: xc, yc, w, h
+            nn.Linear(4096, 4) 
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        features = self.encoder(x)
-        return self.head(features)
+        x = self.encoder(x)
+        return self.head(x)
