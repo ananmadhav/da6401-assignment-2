@@ -1,0 +1,17 @@
+venv/
+
+__pycache__/
+*.py[cod]
+*.class
+
+*.pth
+checkpoints/*.pth
+
+wandb/
+
+dist/
+build/
+*.egg-info/
+
+.DS_Store
+Thumbs.db
