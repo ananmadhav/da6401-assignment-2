@@ -9,7 +9,7 @@ class IoULoss(nn.Module):
         self.reduction = reduction
 
     def forward(self, pred, target):
-        # CASE 1: Bounding Box IoU (pred has 2 dimensions, e.g., [Batch, 4])
+        # Bounding Box Mode
         if pred.dim() == 2:
             p_x1, p_y1 = pred[:, 0] - pred[:, 2]/2, pred[:, 1] - pred[:, 3]/2
             p_x2, p_y2 = pred[:, 0] + pred[:, 2]/2, pred[:, 1] + pred[:, 3]/2
@@ -25,22 +25,18 @@ class IoULoss(nn.Module):
             loss = 1 - (inter / union)
             return loss.mean() if self.reduction == 'mean' else loss.sum() if self.reduction == 'sum' else loss
 
-        # CASE 2: Segmentation IoU (pred has 4 dimensions, e.g., [Batch, 3, H, W])
+        # Segmentation Mode
         elif pred.dim() == 4:
             smooth = 1e-6
             probs = F.softmax(pred, dim=1)
             target_oh = F.one_hot(target, self.n_cls).permute(0, 3, 1, 2).float()
-            
             iou = 0.
             for i in range(self.n_cls):
                 p, t = probs[:, i, ...], target_oh[:, i, ...]
                 inter = (p * t).sum()
                 union = p.sum() + t.sum() - inter
                 iou += (inter + smooth) / (union + smooth)
-            
             return 1 - (iou / self.n_cls)
-            
         return torch.tensor(0.0)
 
-def iou_loss(p, t, n_cls=3):
-    return IoULoss(n_cls=n_cls)(p, t)
+def iou_loss(p, t, n_cls=3): return IoULoss(n_cls=n_cls)(p, t)
