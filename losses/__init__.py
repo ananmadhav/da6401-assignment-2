@@ -1,1 +1,1 @@
-from .iou_loss import iou_loss
+from .iou_loss import IoULoss, iou_loss
