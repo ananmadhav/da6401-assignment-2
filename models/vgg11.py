@@ -3,58 +3,33 @@ import torch
 import torch.nn as nn
 
 class VGG11(nn.Module):
-    """VGG11-style encoder with optional intermediate feature returns.
-    Strictly follows VGG11 Configuration A with added BatchNorm."""
-    
-    def __init__(self, in_channels: int = 3):
+    def __init__(self, in_channels: int = 3, use_batchnorm: bool = True):
         super(VGG11, self).__init__()
+        self.use_batchnorm = use_batchnorm
         
-        self.block1 = nn.Sequential(
-            nn.Conv2d(in_channels, 64, kernel_size=3, padding=1),
-            nn.BatchNorm2d(64),
-            nn.ReLU(inplace=True)
-        )
+        self.block1 = self._make_block(in_channels, 64, 1)
         self.pool1 = nn.MaxPool2d(kernel_size=2, stride=2)
 
-       
-        self.block2 = nn.Sequential(
-            nn.Conv2d(64, 128, kernel_size=3, padding=1),
-            nn.BatchNorm2d(128),
-            nn.ReLU(inplace=True)
-        )
+        self.block2 = self._make_block(64, 128, 1)
         self.pool2 = nn.MaxPool2d(kernel_size=2, stride=2)
 
-       
-        self.block3 = nn.Sequential(
-            nn.Conv2d(128, 256, kernel_size=3, padding=1),
-            nn.BatchNorm2d(256),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(256, 256, kernel_size=3, padding=1),
-            nn.BatchNorm2d(256),
-            nn.ReLU(inplace=True)
-        )
+        self.block3 = self._make_block(128, 256, 2)
         self.pool3 = nn.MaxPool2d(kernel_size=2, stride=2)
 
-        self.block4 = nn.Sequential(
-            nn.Conv2d(256, 512, kernel_size=3, padding=1),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(512, 512, kernel_size=3, padding=1),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True)
-        )
+        self.block4 = self._make_block(256, 512, 2)
         self.pool4 = nn.MaxPool2d(kernel_size=2, stride=2)
 
-     
-        self.block5 = nn.Sequential(
-            nn.Conv2d(512, 512, kernel_size=3, padding=1),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(512, 512, kernel_size=3, padding=1),
-            nn.BatchNorm2d(512),
-            nn.ReLU(inplace=True)
-        )
+        self.block5 = self._make_block(512, 512, 2)
         self.pool5 = nn.MaxPool2d(kernel_size=2, stride=2)
+
+    def _make_block(self, in_c, out_c, num_convs):
+        layers = []
+        for i in range(num_convs):
+            layers.append(nn.Conv2d(in_c if i == 0 else out_c, out_c, kernel_size=3, padding=1))
+            if self.use_batchnorm:
+                layers.append(nn.BatchNorm2d(out_c))
+            layers.append(nn.ReLU(inplace=True))
+        return nn.Sequential(*layers)
 
     def forward(
         self, x: torch.Tensor, return_features: bool = False
@@ -76,11 +51,11 @@ class VGG11(nn.Module):
 
         if return_features:
             features = {
-                "skip1": f1, 
-                "skip2": f2, 
+                "skip1": f1,
+                "skip2": f2,
                 "skip3": f3,
-                "skip4": f4, 
-                "skip5": f5  
+                "skip4": f4,
+                "skip5": f5 
             }
             return bottleneck, features
         
