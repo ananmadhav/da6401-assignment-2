@@ -1,5 +1,1 @@
-"""Loss package exports for Assignment-2 skeleton."""
-
-from .iou_loss import IoULoss
-
-__all__ = ["IoULoss"]
+from .iou_loss import iou_loss

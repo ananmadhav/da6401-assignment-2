@@ -1,82 +1,106 @@
+import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
+import torch.nn.functional as F
 from torch.utils.data import DataLoader, random_split
 import wandb
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
-import os
 
 from models.classification import VGG11Classifier
+from models.localization import VGG11Localizer
+from models.segmentation import VGG11UNet
 from data.pets_dataset import OxfordIIITPetDataset
+from losses.iou_loss import iou_loss
 
-def train_epoch(model, loader, optimizer, criterion, device):
-    model.train()
-    total_loss = 0
-    for i, batch in enumerate(loader):
-        images = batch["image"].to(device)
-        labels = batch["label"].to(device)
-        
-        optimizer.zero_grad()
-        outputs = model(images)
-        loss = criterion(outputs, labels)
-        loss.backward()
-        optimizer.step()
-        
-        total_loss += loss.item()
-        if i % 10 == 0:
-            wandb.log({"batch_loss": loss.item()})
-            
-    return total_loss / len(loader)
+# --- SHARED CONFIG ---
+DEVICE = torch.device("cuda")
+BATCH_SIZE = 16 
+EPOCHS = 5      
 
-def validate(model, loader, criterion, device):
-    model.eval()
-    total_loss = 0
-    correct = 0
-    with torch.no_grad():
-        for batch in loader:
-            images = batch["image"].to(device)
-            labels = batch["label"].to(device)
-            outputs = model(images)
-            total_loss += criterion(outputs, labels).item()
-            correct += (outputs.argmax(1) == labels).sum().item()
-    return total_loss / len(loader), 100 * correct / (len(loader.dataset))
-
-def run_experiment(p_value, device, train_loader, val_loader):
-    wandb.init(project="dl_assignment_2", name=f"dropout_{p_value}", config={"p": p_value})
-    
-    model = VGG11Classifier(num_classes=37, dropout_p=p_value).to(device)
-    optimizer = optim.Adam(model.parameters(), lr=1e-4)
-    criterion = nn.CrossEntropyLoss()
-    
-    # Check if GPU is actually being used
-    print(f"--- Starting Experiment p={p_value} on {device} ---")
-    
-    for epoch in range(5): # Doing 5 epochs to see the trend
-        t_loss = train_epoch(model, train_loader, optimizer, criterion, device)
-        v_loss, v_acc = validate(model, val_loader, criterion, device)
-        
-        wandb.log({"epoch": epoch, "train_loss": t_loss, "val_loss": v_loss, "val_acc": v_acc})
-        print(f"Epoch {epoch}: Train Loss: {t_loss:.4f} | Val Acc: {v_acc:.2f}%")
-
-    wandb.finish()
-
-if __name__ == "__main__":
-    # FORCE CUDA
-    device = torch.device("cuda")
-    
-    transform = A.Compose([
+def get_loaders():
+    tf = A.Compose([
         A.Resize(224, 224),
         A.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
         ToTensorV2(),
     ])
+    ds = OxfordIIITPetDataset(root_dir="data/oxford-pets", split="trainval", transform=tf)
+    tr_sz = int(0.8 * len(ds))
+    tr_ds, val_ds = random_split(ds, [tr_sz, len(ds)-tr_sz])
+    return DataLoader(tr_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0), \
+           DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
 
-    ds = OxfordIIITPetDataset(root_dir="data/oxford-pets", split="trainval", transform=transform)
-    train_ds, val_ds = random_split(ds, [int(0.8*len(ds)), len(ds)-int(0.8*len(ds))])
+# --- TASK 1: CLASSIFICATION ---
+def train_classification():
+    wandb.init(project="dl_assignment_2", name="task_classification")
+    train_loader, _ = get_loaders()
+    model = VGG11Classifier(num_classes=37, dropout_p=0.5).to(DEVICE)
+    opt = optim.Adam(model.parameters(), lr=1e-4)
+    crit = nn.CrossEntropyLoss()
     
-    # num_workers=0 is MANDATORY for speed in WSL if you have I/O issues
-    train_loader = DataLoader(train_ds, batch_size=32, shuffle=True, num_workers=0)
-    val_loader = DataLoader(val_ds, batch_size=32, shuffle=False, num_workers=0)
+    for epoch in range(EPOCHS):
+        model.train()
+        for batch in train_loader:
+            img, lbl = batch["image"].to(DEVICE), batch["label"].to(DEVICE).long() # Added .long()
+            opt.zero_grad(); out = model(img); loss = crit(out, lbl); loss.backward(); opt.step()
+        torch.save(model.state_dict(), "checkpoints/classifier.pth")
+        print(f"Classification Epoch {epoch} saved.")
+    wandb.finish()
 
-    for p in [0.0, 0.2, 0.5]:
-        run_experiment(p, device, train_loader, val_loader)
+# --- TASK 2: LOCALIZATION ---
+def train_localization():
+    wandb.init(project="dl_assignment_2", name="task_localization")
+    train_loader, _ = get_loaders()
+    model = VGG11Localizer().to(DEVICE)
+    opt = optim.Adam(model.parameters(), lr=1e-4)
+    
+    for epoch in range(EPOCHS):
+        model.train()
+        for batch in train_loader:
+            img, bbox = batch["image"].to(DEVICE), batch["bbox"].to(DEVICE)
+            opt.zero_grad(); out = model(img); loss = F.smooth_l1_loss(out, bbox); loss.backward(); opt.step()
+        torch.save(model.state_dict(), "checkpoints/localizer.pth")
+        print(f"Localization Epoch {epoch} saved.")
+    wandb.finish()
+
+# --- TASK 3: SEGMENTATION ---
+def train_segmentation():
+    wandb.init(project="dl_assignment_2", name="task_segmentation")
+    train_loader, _ = get_loaders()
+    model = VGG11UNet(num_classes=3).to(DEVICE)
+    opt = optim.Adam(model.parameters(), lr=1e-4)
+    crit = nn.CrossEntropyLoss()
+    
+    for epoch in range(EPOCHS):
+        model.train()
+        for i, batch in enumerate(train_loader):
+            img = batch["image"].to(DEVICE)
+            msk = batch["mask"].to(DEVICE).long() # FIX APPLIED HERE
+            
+            opt.zero_grad()
+            out = model(img)
+            
+            loss_ce = crit(out, msk)
+            loss_iou = iou_loss(out, msk)
+            loss = loss_ce + loss_iou
+            
+            loss.backward()
+            opt.step()
+            
+        torch.save(model.state_dict(), "checkpoints/seg_finetune.pth")
+        print(f"Segmentation Epoch {epoch} saved.")
+    wandb.finish()
+
+if __name__ == "__main__":
+    os.makedirs("checkpoints", exist_ok=True)
+    
+    # Since Classification and Localization are already done, you can keep them commented out
+    # print("--- STARTING CLASSIFICATION ---")
+    # train_classification()
+    
+    # print("--- STARTING LOCALIZATION ---")
+    # train_localization()
+    
+    print("--- STARTING SEGMENTATION ---")
+    train_segmentation()

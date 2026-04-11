@@ -6,7 +6,7 @@ from models.layers import CustomDropout
 class VGG11Localizer(nn.Module):
     def __init__(self, in_channels: int = 3, dropout_p: float = 0.5):
         super(VGG11Localizer, self).__init__()
-        self.encoder = VGG11(in_channels=in_channels)
+        self.encoder = VGG11Encoder(in_channels=in_channels)
         self.head = nn.Sequential(
             nn.Flatten(),
             nn.Linear(512 * 7 * 7, 4096),
