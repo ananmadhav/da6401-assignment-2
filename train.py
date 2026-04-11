@@ -96,11 +96,11 @@ if __name__ == "__main__":
     os.makedirs("checkpoints", exist_ok=True)
     
     # Since Classification and Localization are already done, you can keep them commented out
-    # print("--- STARTING CLASSIFICATION ---")
+    print("--- STARTING CLASSIFICATION ---")
     # train_classification()
     
-    # print("--- STARTING LOCALIZATION ---")
-    # train_localization()
+    print("--- STARTING LOCALIZATION ---")
+    #train_localization()
     
     print("--- STARTING SEGMENTATION ---")
     train_segmentation()

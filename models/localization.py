@@ -15,7 +15,7 @@ class VGG11Localizer(nn.Module):
             nn.Linear(4096, 4096),
             nn.ReLU(inplace=True),
             CustomDropout(p=dropout_p),
-            nn.Linear(4096, 4)
+            nn.Linear(4096, 4) # [cx, cy, w, h]
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
