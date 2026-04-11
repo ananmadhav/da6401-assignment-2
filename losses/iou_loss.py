@@ -9,24 +9,29 @@ class IoULoss(nn.Module):
         self.reduction = reduction
 
     def forward(self, pred, target):
-        # BBox IoU: Expected format [cx, cy, w, h]
+        # Localization Task (pred.shape is [Batch, 4])
         if pred.dim() == 2:
-            # Conversion to [x1, y1, x2, y2] for overlapping area calculation
+            # Convert [cx, cy, w, h] to [x1, y1, x2, y2] for calculation
             p_x1, p_y1 = pred[:, 0] - pred[:, 2]/2, pred[:, 1] - pred[:, 3]/2
             p_x2, p_y2 = pred[:, 0] + pred[:, 2]/2, pred[:, 1] + pred[:, 3]/2
+            
             t_x1, t_y1 = target[:, 0] - target[:, 2]/2, target[:, 1] - target[:, 3]/2
             t_x2, t_y2 = target[:, 0] + target[:, 2]/2, target[:, 1] + target[:, 3]/2
 
+            # Intersection
             ix1, iy1 = torch.max(p_x1, t_x1), torch.max(p_y1, t_y1)
             ix2, iy2 = torch.min(p_x2, t_x2), torch.min(p_y2, t_y2)
-            
             inter = torch.clamp(ix2 - ix1, min=0) * torch.clamp(iy2 - iy1, min=0)
-            union = (pred[:, 2] * pred[:, 3]) + (target[:, 2] * target[:, 3]) - inter + 1e-7
+            
+            # Union
+            p_area = pred[:, 2] * pred[:, 3]
+            t_area = target[:, 2] * target[:, 3]
+            union = p_area + t_area - inter + 1e-7
             
             iou = inter / union
             return 1 - iou.mean() if self.reduction == 'mean' else 1 - iou.sum()
 
-        # Segmentation Dice/IoU
+        # Segmentation Task (pred.shape is [Batch, 3, 224, 224])
         elif pred.dim() == 4:
             smooth = 1e-6
             probs = F.softmax(pred, dim=1)

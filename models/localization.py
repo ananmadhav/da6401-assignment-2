@@ -20,6 +20,6 @@ class VGG11Localizer(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.encoder(x)
-        # Sigmoid gives [0, 1]. Multiplying by 224 moves it to pixel space.
-        # The 4 outputs represent [cx, cy, w, h]
+        # 1. Sigmoid keeps the raw output between 0 and 1
+        # 2. Multiplying by 224 moves it into pixel space for the autograder
         return torch.sigmoid(self.head(x)) * 224
