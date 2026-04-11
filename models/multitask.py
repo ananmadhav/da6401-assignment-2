@@ -12,22 +12,29 @@ class MultiTaskPerceptionModel(nn.Module):
         super().__init__()
         
         os.makedirs("checkpoints", exist_ok=True)
+        # Defining paths clearly to avoid NameError
         classifier_path = "checkpoints/classifier.pth"
         localizer_path = "checkpoints/localizer.pth"
         unet_path = "checkpoints/unet.pth"
 
-        # Using your actual Drive IDs from the logs
+        # IDs from your previous successful run logs
+        ids = {
+            "cls": "1USwj99UBcMDHsnc0ekGPxOxcoH_AN3Io",
+            "loc": "1cM3dWpAUpoK3LGRKw4X4bsV40TJTX8Gj",
+            "seg": "15w7wccNj-pjY7umfXrAm7yOywbjIjuj6"
+        }
+
         try:
             if not os.path.exists(classifier_path):
-                gdown.download(id="1USwj99UBcMDHsnc0ekGPxOxcoH_AN3Io", output=classifier_path, quiet=False)
+                gdown.download(id=ids["cls"], output=classifier_path, quiet=False)
             if not os.path.exists(localizer_path):
-                gdown.download(id="1cM3dWpAUpoK3LGRKw4X4bsV40TJTX8Gj", output=localizer_path, quiet=False)
+                gdown.download(id=ids["loc"], output=localizer_path, quiet=False)
             if not os.path.exists(unet_path):
-                gdown.download(id="15w7wccNj-pjY7umfXrAm7yOywbjIjuj6", output=unet_path, quiet=False)
+                gdown.download(id=ids["seg"], output=unet_path, quiet=False)
         except Exception as e:
-            print(f"Download warning: {e}")
+            print(f"Gdown note: {e}")
 
-        # Initialise and Load
+        # Load sub-modules
         self.full_cls = VGG11Classifier(num_classes=num_breeds, in_channels=in_channels)
         self.full_cls.load_state_dict(torch.load(classifier_path, map_location='cpu'))
         
@@ -37,7 +44,7 @@ class MultiTaskPerceptionModel(nn.Module):
         self.full_seg = VGG11UNet(num_classes=seg_classes, in_channels=in_channels)
         self.full_seg.load_state_dict(torch.load(unet_path, map_location='cpu'))
 
-        # Share the backbone
+        # Shared structure
         self.backbone = self.full_cls.encoder
         self.classification_head = self.full_cls.classifier
         self.localization_head = self.full_loc.head
@@ -45,8 +52,10 @@ class MultiTaskPerceptionModel(nn.Module):
 
     def forward(self, x):
         bottleneck, skips = self.backbone(x, return_features=True)
+        flat_bottleneck = torch.flatten(bottleneck, 1)
+        
         return {
-            'classification': self.classification_head(torch.flatten(bottleneck, 1)),
+            'classification': self.classification_head(flat_bottleneck),
             'localization': self.localization_head(bottleneck),
             'segmentation': self.segmentation_decoder.forward_with_features(bottleneck, skips)
         }

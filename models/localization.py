@@ -15,9 +15,11 @@ class VGG11Localizer(nn.Module):
             nn.Linear(4096, 4096),
             nn.ReLU(inplace=True),
             CustomDropout(p=dropout_p),
-            nn.Linear(4096, 4) # [cx, cy, w, h]
+            nn.Linear(4096, 4) 
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.encoder(x)
-        return self.head(x)
+        # Sigmoid gives [0, 1]. Multiplying by 224 moves it to pixel space.
+        # The 4 outputs represent [cx, cy, w, h]
+        return torch.sigmoid(self.head(x)) * 224
