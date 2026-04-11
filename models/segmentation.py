@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from models.vgg11 import VGG11
+from models.vgg11 import VGG11Encoder
 
 class VGG11UNet(nn.Module):
     def __init__(self, num_classes: int = 3, in_channels: int = 3):
