@@ -6,7 +6,7 @@ from models.layers import CustomDropout
 class VGG11Classifier(nn.Module):
     def __init__(self, num_classes: int = 37, in_channels: int = 3, dropout_p: float = 0.5):
         super(VGG11Classifier, self).__init__()
-        # Removed use_batchnorm here
+       
         self.encoder = VGG11Encoder(in_channels=in_channels)
         self.classifier = nn.Sequential(
             nn.Linear(512 * 7 * 7, 4096),

@@ -14,7 +14,7 @@ from models.segmentation import VGG11UNet
 from data.pets_dataset import OxfordIIITPetDataset
 from losses.iou_loss import iou_loss
 
-# --- SHARED CONFIG ---
+
 DEVICE = torch.device("cuda")
 BATCH_SIZE = 16 
 EPOCHS = 5      
@@ -31,7 +31,6 @@ def get_loaders():
     return DataLoader(tr_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0), \
            DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
 
-# --- TASK 1: CLASSIFICATION ---
 def train_classification():
     wandb.init(project="dl_assignment_2", name="task_classification")
     train_loader, _ = get_loaders()
@@ -48,7 +47,7 @@ def train_classification():
         print(f"Classification Epoch {epoch} saved.")
     wandb.finish()
 
-# --- TASK 2: LOCALIZATION ---
+
 def train_localization():
     wandb.init(project="dl_assignment_2", name="task_localization")
     train_loader, _ = get_loaders()
@@ -64,7 +63,7 @@ def train_localization():
         print(f"Localization Epoch {epoch} saved.")
     wandb.finish()
 
-# --- TASK 3: SEGMENTATION ---
+
 def train_segmentation():
     wandb.init(project="dl_assignment_2", name="task_segmentation")
     train_loader, _ = get_loaders()
@@ -76,7 +75,7 @@ def train_segmentation():
         model.train()
         for i, batch in enumerate(train_loader):
             img = batch["image"].to(DEVICE)
-            msk = batch["mask"].to(DEVICE).long() # FIX APPLIED HERE
+            msk = batch["mask"].to(DEVICE).long() 
             
             opt.zero_grad()
             out = model(img)
@@ -95,12 +94,12 @@ def train_segmentation():
 if __name__ == "__main__":
     os.makedirs("checkpoints", exist_ok=True)
     
-    # Since Classification and Localization are already done, you can keep them commented out
+  
     print("--- STARTING CLASSIFICATION ---")
-    # train_classification()
+    train_classification()
     
     print("--- STARTING LOCALIZATION ---")
-    #train_localization()
+    train_localization()
     
     print("--- STARTING SEGMENTATION ---")
     train_segmentation()
